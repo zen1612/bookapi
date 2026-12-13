@@ -63,8 +63,20 @@
         }
 
         for (const book of data) {
+            const loanResponse = await fetch(base + "/books/" + book.id + "/loans");
+            const loans = await loanResponse.json();
+
+            if (!loanResponse.ok) {
+                document.getElementById("message").textContent = loanResponse.status + " " + loans.message;
+                return;
+            }
+
+            const copiesOnLoan = loans.filter(loan => !loan.returned).length;
+            const available = book.totalCopies - copiesOnLoan;
+
             const item = document.createElement("li");
-            item.textContent = book.title + " - Copies: " + book.totalCopies
+            item.textContent = book.title + " - Total Copies: " + book.totalCopies
+                + " - Available: " + available
                 + " - Year: " + book.publishedYear + " ";
 
             const button = document.createElement("button");
@@ -93,6 +105,7 @@
         if (response.ok) {
             document.getElementById("message").textContent = "Book borrowed successfully";
             getLoans();
+            getBooks();
         } else {
             document.getElementById("message").textContent = response.status + " " + data.message;
         }

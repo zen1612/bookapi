@@ -53,7 +53,7 @@ public class AuthService {
         }
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("room-api")
+                .issuer("book-api")
                 .issuedAt(now)
                 .expiresAt(now.plus(ttlMinutes, ChronoUnit.MINUTES))
                 .subject(user.getUsername())

@@ -40,6 +40,7 @@ public class LoanService {
 
     @Transactional
     public Loan create(Long bookId, String username, LocalDate returnBy) {
+        checkReturnBy(returnBy);
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new NotFoundException("book " + bookId + " not found"));
 
@@ -53,6 +54,15 @@ public class LoanService {
                 .orElseThrow(() -> new NotFoundException("account " + username + " not found"));
 
         return loanRepository.save(new Loan(book, owner, returnBy));
+    }
+
+    private void checkReturnBy(LocalDate returnBy) {
+        LocalDate today = LocalDate.now();
+
+        if (returnBy == null || !returnBy.isAfter(today)
+                || returnBy.isAfter(today.plusDays(30))) {
+            throw new IllegalArgumentException("returnBy must be within 30 days");
+        }
     }
 
     @Transactional

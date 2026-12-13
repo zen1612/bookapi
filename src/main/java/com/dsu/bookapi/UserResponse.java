@@ -1,6 +1,5 @@
 package com.dsu.bookapi;
 
-// Week 10: what the API shows about an account. Never the hash.
 public record UserResponse(Long id, String username, String role) {
 
     public static UserResponse from(AppUser user) {

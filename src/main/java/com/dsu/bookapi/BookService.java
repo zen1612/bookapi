@@ -16,12 +16,15 @@ public class BookService {
         this.loanRepository = loanRepository;
     }
 
-    public List<Book> search(Integer minCopies, String keyword) {
-        if (minCopies == null) {
+    public List<Book> search(Integer minTotalCopies, String keyword) {
+        if (minTotalCopies == null) {
             return bookRepository.findByTitleContainingIgnoreCase(keyword);
         }
+        if (minTotalCopies < 1) {
+            throw new IllegalArgumentException("minTotalCopies must be greater than 0");
+        }
         return bookRepository
-                .findByTotalCopiesGreaterThanEqualAndNameContainingIgnoreCase(minCopies, keyword);
+                .findByTotalCopiesGreaterThanEqualAndTitleContainingIgnoreCase(minTotalCopies, keyword);
     }
 
     public Book get(Long id) {
@@ -43,8 +46,8 @@ public class BookService {
     @Transactional
     public void delete(Long id) {
         Book book = get(id);
-        if (loanRepository.existsByRoomId(id)) {
-            throw new ConflictException("book " + id + " has reservations");
+        if (loanRepository.existsByBookId(id)) {
+            throw new ConflictException("book " + id + " has loans");
         }
         bookRepository.delete(book);
     }

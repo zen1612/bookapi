@@ -8,5 +8,5 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
     List<Book> findByTitleContainingIgnoreCase(String keyword);
 
-    List<Book> findByTotalCopiesGreaterThanEqualAndNameContainingIgnoreCase(int minCopies, String keyword);
+    List<Book> findByTotalCopiesGreaterThanEqualAndTitleContainingIgnoreCase(int minTotalCopies, String keyword);
 }

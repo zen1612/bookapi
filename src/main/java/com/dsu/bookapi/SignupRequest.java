@@ -3,8 +3,6 @@ package com.dsu.bookapi;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-
-// Week 10: character validation here; AuthService also checks UTF-8 byte length.
 public record SignupRequest(
         @NotBlank(message = "username is required")
         @Pattern(regexp = "[a-z0-9]{3,20}", message = "username must be 3 to 20 lowercase letters or digits")

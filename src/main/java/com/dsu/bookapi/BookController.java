@@ -33,9 +33,10 @@ public class BookController {
     }
 
     @GetMapping
-    public List<BookResponse> list(@RequestParam(required = false) Integer minCapacity,
-                                   @RequestParam(defaultValue = "") String keyword) {
-        return bookService.search(minCapacity, keyword).stream()
+    public List<BookResponse> list(
+            @RequestParam(required = false) Integer minTotalCopies,
+            @RequestParam(defaultValue = "") String keyword) {
+        return bookService.search(minTotalCopies, keyword).stream()
                 .map(BookResponse::from)
                 .toList();
     }

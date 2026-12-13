@@ -49,7 +49,7 @@ public class AuthService {
         AppUser user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new BadCredentialsException("wrong username or password"));
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-            throw new BadCredentialsException("wrong username or password");   // same message: do not reveal which part was wrong
+            throw new BadCredentialsException("wrong username or password");
         }
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -57,9 +57,9 @@ public class AuthService {
                 .issuedAt(now)
                 .expiresAt(now.plus(ttlMinutes, ChronoUnit.MINUTES))
                 .subject(user.getUsername())
-                .claim("role", user.getRole())          // read in Week 11
+                .claim("role", user.getRole())
                 .build();
-        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();   // HS256: the same secret signs and checks
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new TokenResponse(token, "Bearer", ttlMinutes * 60);
     }

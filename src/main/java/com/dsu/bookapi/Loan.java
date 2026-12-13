@@ -44,12 +44,9 @@ public class Loan {
         return owner.getUsername().equals(username);
     }
 
-    public void updateReturnBy(LocalDate returnBy) {
+    public void update(boolean returned, LocalDate returnBy) {
+        this.returned = returned;
         this.returnBy = returnBy;
-    }
-
-    public void markReturned() {
-        this.returned = true;
     }
 
     public Long getId() { return id; }

@@ -37,8 +37,8 @@ public class LoanController {
 
     @PostMapping("/books/{bookId}/loans")
     public ResponseEntity<LoanResponse> create(@PathVariable Long bookId,
-                                                      @Valid @RequestBody LoanCreateRequest request,
-                                                      Authentication authentication) {
+                                               @Valid @RequestBody LoanCreateRequest request,
+                                               Authentication authentication) {
         Loan l = loanService.create(bookId, authentication.getName(),
                 request.returnBy());
         return ResponseEntity
@@ -60,10 +60,15 @@ public class LoanController {
     }
 
     @PutMapping("/loans/{id}")
-    public LoanResponse returnBook(@PathVariable Long id,
-                                   Authentication authentication) {
-        return LoanResponse.from(
-                loanService.returnBook(id, authentication.getName()));
+    public LoanResponse update(@PathVariable Long id,
+                               @Valid @RequestBody(required = false) LoanUpdateRequest request,
+                               Authentication authentication) {
+        String username = authentication.getName();
+        // Existing clients send an empty PUT to return a book.
+        if (request == null) {
+            return LoanResponse.from(loanService.returnBook(id, username));
+        }
+        return LoanResponse.from(loanService.update(id, username, request.returned(), request.returnBy()));
     }
 
     @DeleteMapping("/loans/{id}")

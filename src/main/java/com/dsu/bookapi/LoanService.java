@@ -44,16 +44,19 @@ public class LoanService {
         Book book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new NotFoundException("book " + bookId + " not found"));
 
-        long copiesOnLoan = loanRepository.countByBookIdAndReturnedFalse(bookId);
-
-        if (copiesOnLoan >= book.getTotalCopies()) {
-            throw new ConflictException("No copies available");
-        }
+        checkAvailability(book);
 
         AppUser owner = userRepository.findByUsername(username)
                 .orElseThrow(() -> new NotFoundException("account " + username + " not found"));
 
         return loanRepository.save(new Loan(book, owner, returnBy));
+    }
+
+    private void checkAvailability(Book book) {
+        long copiesOnLoan = loanRepository.countByBookIdAndReturnedFalse(book.getId());
+        if (copiesOnLoan >= book.getTotalCopies()) {
+            throw new ConflictException("No copies available");
+        }
     }
 
     private void checkReturnBy(LocalDate returnBy) {
@@ -67,10 +70,28 @@ public class LoanService {
 
     @Transactional
     public Loan returnBook(Long id, String username) {
-        Loan l = find(id);
-        requireOwner(l, username);
-        l.markReturned();
-        return l;
+        return update(id, username, true, null);
+    }
+
+    @Transactional
+    public Loan update(Long id, String username, boolean returned, LocalDate returnBy) {
+        Loan loan = find(id);
+        requireOwner(loan, username);
+
+        LocalDate dueDate = returnBy == null ? loan.getReturnBy() : returnBy;
+
+        // A late book can still be returned without changing its due date.
+        if (returnBy != null || !returned) {
+            checkReturnBy(dueDate);
+        }
+
+        // Only reopening a returned loan consumes an additional copy.
+        if (loan.isReturned() && !returned) {
+            checkAvailability(loan.getBook());
+        }
+
+        loan.update(returned, dueDate);
+        return loan;
     }
 
     @Transactional

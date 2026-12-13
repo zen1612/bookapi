@@ -1,0 +1,1003 @@
+
+@base = http://localhost:8080/api
+
+### 1. Log in as admin (expect 200)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "{{adminPassword}}" }
+
+> {%
+    client.test("1. Log in as admin", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(!!response.body.accessToken, "Missing access token");
+        client.global.set("adminToken", response.body.accessToken);
+    });
+    const now = new Date();
+    for (const days of [-1, 0, 1, 7, 30, 31]) {
+        const date = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + days));
+        client.global.set(days === -1 ? "yesterday" : "day" + days, date.toISOString().slice(0, 10));
+    }
+    client.global.set("trialPassword", "Test-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+    client.global.set("trialUser", "u" + Date.now());
+    client.global.set("secondUser", "v" + Date.now());
+%}
+
+### 2. Log in as mina (expect 200)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "username": "mina", "password": "{{minaPassword}}" }
+
+> {%
+    client.test("2. Log in as mina", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(!!response.body.accessToken, "Missing access token");
+        client.global.set("minaToken", response.body.accessToken);
+    });
+%}
+
+### 3. Log in as omar (expect 200)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "username": "omar", "password": "{{omarPassword}}" }
+
+> {%
+    client.test("3. Log in as omar", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(!!response.body.accessToken, "Missing access token");
+        client.global.set("omarToken", response.body.accessToken);
+    });
+%}
+
+### 4. Filter by copies and title (expect 200)
+GET {{base}}/books?minTotalCopies=4&keyword=history
+
+> {%
+    client.test("4. Filter by copies and title", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.length === 1, "Check response body or headers");
+    });
+%}
+
+### 5. Read book 2 (expect 200)
+GET {{base}}/books/2
+
+> {%
+    client.test("5. Read book 2", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.id === 2, "Check response body or headers");
+    });
+%}
+
+### 6. Missing book (expect 404)
+GET {{base}}/books/99
+
+> {%
+    client.test("6. Missing book", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+        client.assert(response.body.message === "book 99 not found", "Unexpected error message");
+    });
+%}
+
+### 7. Create a temporary book with Location (expect 201)
+POST {{base}}/books
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 2, "publishedYear": 2024 }
+
+> {%
+    client.test("7. Create a temporary book with Location", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.headers.valueOf("Location") === "/api/books/" + response.body.id, "Incorrect Location");
+        client.global.set("tempBook", String(response.body.id));
+    });
+%}
+
+### 8. Replace the temporary book (expect 200)
+PUT {{base}}/books/{{tempBook}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "Revised", "totalCopies": 3, "publishedYear": 2024 }
+
+> {%
+    client.test("8. Replace the temporary book", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.title === "Revised", "Check response body or headers");
+    });
+%}
+
+### 9. Replace a missing book (expect 404)
+PUT {{base}}/books/99
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 2, "publishedYear": 2024 }
+
+> {%
+    client.test("9. Replace a missing book", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 10. Delete the temporary book (expect 204)
+DELETE {{base}}/books/{{tempBook}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("10. Delete the temporary book", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### 11. Delete it again (expect 404)
+DELETE {{base}}/books/{{tempBook}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("11. Delete it again", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 12. Zero copies (expect 400)
+POST {{base}}/books
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 0, "publishedYear": 2024 }
+
+> {%
+    client.test("12. Zero copies", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.message === "request has invalid fields", "Unexpected error message");
+    });
+%}
+
+### 13. Reject bad filter (expect 400)
+GET {{base}}/books?minTotalCopies=0
+
+> {%
+    client.test("13. Reject bad filter", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.message === "minTotalCopies must be greater than 0", "Unexpected error message");
+    });
+%}
+
+### 14. List all four books (expect 200)
+GET {{base}}/books
+
+> {%
+    client.test("14. List all four books", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.length === 4, "Check response body or headers");
+    });
+%}
+
+### 15. List book 1 loans without login (expect 200)
+GET {{base}}/books/1/loans
+
+> {%
+    client.test("15. List book 1 loans without login", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.length === 1, "Check response body or headers");
+    });
+%}
+
+### 16. List loans for missing book (expect 404)
+GET {{base}}/books/99/loans
+
+> {%
+    client.test("16. List loans for missing book", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 17. Mina borrows book 2 with Location (expect 201)
+POST {{base}}/books/2/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{day7}}" }
+
+> {%
+    client.test("17. Mina borrows book 2 with Location", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.body.owner === "mina" && response.body.returned === false, "Check response body or headers");
+        client.assert(response.headers.valueOf("Location") === "/api/loans/" + response.body.id, "Incorrect Location");
+        client.global.set("firstLoan", String(response.body.id));
+    });
+%}
+
+### 18. Rule A - the only copy is on loan (expect 409)
+POST {{base}}/books/1/loans
+Authorization: Bearer {{omarToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{day7}}" }
+
+> {%
+    client.test("18. Rule A - the only copy is on loan", function () {
+        client.assert(response.status === 409, "Expected 409, got " + response.status);
+        client.assert(response.body.message === "No copies available", "Unexpected error message");
+    });
+%}
+
+### 19. Rule B - day 30 is valid (expect 201)
+POST {{base}}/books/4/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{day30}}" }
+
+> {%
+    client.test("19. Rule B - day 30 is valid", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.headers.valueOf("Location") === "/api/loans/" + response.body.id, "Incorrect Location");
+        client.global.set("limitLoan", String(response.body.id));
+    });
+%}
+
+### 20. Rule B - day 31 is too late (expect 400)
+POST {{base}}/books/2/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{day31}}" }
+
+> {%
+    client.test("20. Rule B - day 31 is too late", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.message === "returnBy must be within 30 days", "Unexpected error message");
+    });
+%}
+
+### 21. Borrow a missing book (expect 404)
+POST {{base}}/books/99/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{day7}}" }
+
+> {%
+    client.test("21. Borrow a missing book", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 22. Mina has five loans (expect 200)
+GET {{base}}/loans/mine
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("22. Mina has five loans", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.length === 5, "Check response body or headers");
+    });
+%}
+
+### 23. P5 - admin cannot delete book 1 (expect 409)
+DELETE {{base}}/books/1
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("23. P5 - admin cannot delete book 1", function () {
+        client.assert(response.status === 409, "Expected 409, got " + response.status);
+        client.assert(response.body.message === "book 1 has loans", "Unexpected error message");
+    });
+%}
+
+### 24. Owner reads her loan (expect 200)
+GET {{base}}/loans/{{firstLoan}}
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("24. Owner reads her loan", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.owner === "mina", "Check response body or headers");
+    });
+%}
+
+### 25. Owner deletes her loan (expect 204)
+DELETE {{base}}/loans/{{limitLoan}}
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("25. Owner deletes her loan", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### 26. Save unchanged values (expect 200)
+PUT {{base}}/books/2
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "History Textbook", "totalCopies": 5, "publishedYear": 2021 }
+
+> {%
+    client.test("26. Save unchanged values", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+%}
+
+### 27. Change title and copy count (expect 200)
+PUT {{base}}/books/2
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "History Revised", "totalCopies": 6, "publishedYear": 2021 }
+
+> {%
+    client.test("27. Change title and copy count", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.totalCopies === 6, "Check response body or headers");
+    });
+%}
+
+### 28. Blank title (expect 400)
+POST {{base}}/books
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "", "totalCopies": 2, "publishedYear": 2024 }
+
+> {%
+    client.test("28. Blank title", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.fieldErrors[0].field === "title", "Check response body or headers");
+    });
+%}
+
+### 29. Invalid copies on update (expect 400)
+PUT {{base}}/books/2
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 0, "publishedYear": 2024 }
+
+> {%
+    client.test("29. Invalid copies on update", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.fieldErrors[0].field === "totalCopies", "Check response body or headers");
+    });
+%}
+
+### 30. Two invalid fields (expect 400)
+POST {{base}}/books
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "", "totalCopies": 0, "publishedYear": 2024 }
+
+> {%
+    client.test("30. Two invalid fields", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.fieldErrors.length === 2, "Check response body or headers");
+    });
+%}
+
+### 31. Filter by copy count (expect 200)
+GET {{base}}/books?minTotalCopies=4
+
+> {%
+    client.test("31. Filter by copy count", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.length === 2, "Check response body or headers");
+    });
+%}
+
+### 32. Search by keyword (expect 200)
+GET {{base}}/books?keyword=english
+
+> {%
+    client.test("32. Search by keyword", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.length === 1, "Check response body or headers");
+    });
+%}
+
+### 33. Unknown route (expect 404)
+GET {{base}}/nothing
+
+> {%
+    client.test("33. Unknown route", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 34. Owner comes from login (expect 201)
+POST {{base}}/books/4/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "owner": "omar", "returnBy": "{{day1}}" }
+
+> {%
+    client.test("34. Owner comes from login", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.body.owner === "mina", "Check response body or headers");
+        client.assert(response.headers.valueOf("Location") === "/api/loans/" + response.body.id, "Incorrect Location");
+        client.global.set("ownLoan", String(response.body.id));
+    });
+%}
+
+### 35. Missing returnBy (expect 400)
+POST {{base}}/books/2/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{  }
+
+> {%
+    client.test("35. Missing returnBy", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.message === "request has invalid fields", "Unexpected error message");
+        client.assert(response.body.fieldErrors[0].field === "returnBy", "Check response body or headers");
+    });
+%}
+
+### 36. Rule B - today is invalid (expect 400)
+POST {{base}}/books/2/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{day0}}" }
+
+> {%
+    client.test("36. Rule B - today is invalid", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.message === "returnBy must be within 30 days", "Unexpected error message");
+    });
+%}
+
+### 37. Rule B - yesterday is invalid (expect 400)
+POST {{base}}/books/2/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{yesterday}}" }
+
+> {%
+    client.test("37. Rule B - yesterday is invalid", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.message === "returnBy must be within 30 days", "Unexpected error message");
+    });
+%}
+
+### 38. Missing loan (expect 404)
+GET {{base}}/loans/99
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("38. Missing loan", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+        client.assert(response.body.message === "loan 99 not found", "Unexpected error message");
+    });
+%}
+
+### 39. Invalid loan ID (expect 400)
+GET {{base}}/loans/abc
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("39. Invalid loan ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 40. Non-numeric copy count (expect 400)
+POST {{base}}/books
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": "ten", "publishedYear": 2024 }
+
+> {%
+    client.test("40. Non-numeric copy count", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 41. Invalid book ID (expect 400)
+GET {{base}}/books/abc
+
+> {%
+    client.test("41. Invalid book ID", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+    });
+%}
+
+### 42. Anonymous book creation (expect 401)
+POST {{base}}/books
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 2, "publishedYear": 2024 }
+
+> {%
+    client.test("42. Anonymous book creation", function () {
+        client.assert(response.status === 401, "Expected 401, got " + response.status);
+        client.assert(response.body.message === "login required", "Unexpected error message");
+    });
+%}
+
+### 43. Sign up a new user (expect 201)
+POST {{base}}/auth/signup
+Content-Type: application/json
+
+{ "username": "{{trialUser}}", "password": "{{trialPassword}}" }
+
+> {%
+    client.test("43. Sign up a new user", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.body.role === "USER" && !("passwordHash" in response.body) && !("password" in response.body), "Check response body or headers");
+    });
+%}
+
+### 44. Duplicate username (expect 409)
+POST {{base}}/auth/signup
+Content-Type: application/json
+
+{ "username": "{{trialUser}}", "password": "{{trialPassword}}" }
+
+> {%
+    client.test("44. Duplicate username", function () {
+        client.assert(response.status === 409, "Expected 409, got " + response.status);
+    });
+%}
+
+### 45. Invalid username and empty password (expect 400)
+POST {{base}}/auth/signup
+Content-Type: application/json
+
+{ "username": "X!", "password": "" }
+
+> {%
+    client.test("45. Invalid username and empty password", function () {
+        client.assert(response.status === 400, "Expected 400, got " + response.status);
+        client.assert(response.body.message === "request has invalid fields", "Unexpected error message");
+    });
+%}
+
+### 46. Rule D - ordinary user cannot create (expect 403)
+POST {{base}}/books
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 2, "publishedYear": 2024 }
+
+> {%
+    client.test("46. Rule D - ordinary user cannot create", function () {
+        client.assert(response.status === 403, "Expected 403, got " + response.status);
+        client.assert(response.body.message === "admin role required", "Unexpected error message");
+    });
+%}
+
+### 47. Borrow without login (expect 401)
+POST {{base}}/books/2/loans
+Content-Type: application/json
+
+{ "returnBy": "{{day7}}" }
+
+> {%
+    client.test("47. Borrow without login", function () {
+        client.assert(response.status === 401, "Expected 401, got " + response.status);
+        client.assert(response.body.message === "login required", "Unexpected error message");
+    });
+%}
+
+### 48. Reading remains public (expect 200)
+GET {{base}}/books
+
+> {%
+    client.test("48. Reading remains public", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.length === 4, "Check response body or headers");
+    });
+%}
+
+### 49. Check Mina identity (expect 200)
+GET {{base}}/auth/me
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("49. Check Mina identity", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.username === "mina", "Check response body or headers");
+    });
+%}
+
+### 50. Log in with the new account (expect 200)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{trialUser}}", "password": "{{trialPassword}}" }
+
+> {%
+    client.test("50. Log in with the new account", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(!!response.body.accessToken, "Missing access token");
+        client.global.set("trialToken", response.body.accessToken);
+    });
+%}
+
+### 51. Wrong password (expect 401)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{trialUser}}", "password": "{{trialPassword}}x" }
+
+> {%
+    client.test("51. Wrong password", function () {
+        client.assert(response.status === 401, "Expected 401, got " + response.status);
+        client.assert(response.body.message === "wrong username or password", "Unexpected error message");
+    });
+%}
+
+### 52. Check user authority (expect 200)
+GET {{base}}/auth/me
+Authorization: Bearer {{trialToken}}
+
+> {%
+    client.test("52. Check user authority", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.authorities.includes("ROLE_USER"), "Check response body or headers");
+    });
+%}
+
+### 53. New user cannot create books (expect 403)
+POST {{base}}/books
+Authorization: Bearer {{trialToken}}
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 2, "publishedYear": 2024 }
+
+> {%
+    client.test("53. New user cannot create books", function () {
+        client.assert(response.status === 403, "Expected 403, got " + response.status);
+        client.assert(response.body.message === "admin role required", "Unexpected error message");
+    });
+%}
+
+### 54. Invalid bearer on POST (expect 401)
+POST {{base}}/books
+Authorization: Bearer invalid.token.example
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 2, "publishedYear": 2024 }
+
+> {%
+    client.test("54. Invalid bearer on POST", function () {
+        client.assert(response.status === 401, "Expected 401, got " + response.status);
+    });
+%}
+
+### 55. Invalid bearer on public GET (expect 401)
+GET {{base}}/books
+Authorization: Bearer invalid.token.example
+
+> {%
+    client.test("55. Invalid bearer on public GET", function () {
+        client.assert(response.status === 401, "Expected 401, got " + response.status);
+    });
+%}
+
+### 56. My loans requires login (expect 401)
+GET {{base}}/loans/mine
+
+> {%
+    client.test("56. My loans requires login", function () {
+        client.assert(response.status === 401, "Expected 401, got " + response.status);
+        client.assert(response.body.message === "login required", "Unexpected error message");
+    });
+%}
+
+### 57. Signup cannot grant admin rights (expect 201)
+POST {{base}}/auth/signup
+Content-Type: application/json
+
+{ "username": "{{secondUser}}", "password": "{{trialPassword}}", "role": "ADMIN" }
+
+> {%
+    client.test("57. Signup cannot grant admin rights", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.body.role === "USER", "Check response body or headers");
+    });
+%}
+
+### 58. Log in as admin (expect 200)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "{{adminPassword}}" }
+
+> {%
+    client.test("58. Log in as admin", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(!!response.body.accessToken, "Missing access token");
+        client.global.set("adminToken", response.body.accessToken);
+    });
+%}
+
+### 59. Check admin authority (expect 200)
+GET {{base}}/auth/me
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("59. Check admin authority", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.authorities.includes("ROLE_ADMIN"), "Check response body or headers");
+    });
+%}
+
+### 60. Admin creates one-copy book (expect 201)
+POST {{base}}/books
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "title": "Single Copy", "totalCopies": 1, "publishedYear": 2024 }
+
+> {%
+    client.test("60. Admin creates one-copy book", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.headers.valueOf("Location") === "/api/books/" + response.body.id, "Incorrect Location");
+        client.global.set("singleBook", String(response.body.id));
+    });
+%}
+
+### 61. Rule D - Mina cannot create (expect 403)
+POST {{base}}/books
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 2, "publishedYear": 2024 }
+
+> {%
+    client.test("61. Rule D - Mina cannot create", function () {
+        client.assert(response.status === 403, "Expected 403, got " + response.status);
+        client.assert(response.body.message === "admin role required", "Unexpected error message");
+    });
+%}
+
+### 62. Rule D - new user cannot replace (expect 403)
+PUT {{base}}/books/{{singleBook}}
+Authorization: Bearer {{trialToken}}
+Content-Type: application/json
+
+{ "title": "Test Book", "totalCopies": 2, "publishedYear": 2024 }
+
+> {%
+    client.test("62. Rule D - new user cannot replace", function () {
+        client.assert(response.status === 403, "Expected 403, got " + response.status);
+        client.assert(response.body.message === "admin role required", "Unexpected error message");
+    });
+%}
+
+### 63. Anonymous deletion (expect 401)
+DELETE {{base}}/books/{{singleBook}}
+
+> {%
+    client.test("63. Anonymous deletion", function () {
+        client.assert(response.status === 401, "Expected 401, got " + response.status);
+        client.assert(response.body.message === "login required", "Unexpected error message");
+    });
+%}
+
+### 64. Mina takes the only copy (expect 201)
+POST {{base}}/books/{{singleBook}}/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{day7}}" }
+
+> {%
+    client.test("64. Mina takes the only copy", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.headers.valueOf("Location") === "/api/loans/" + response.body.id, "Incorrect Location");
+        client.global.set("singleLoan", String(response.body.id));
+    });
+%}
+
+### 65. Book with a child cannot be deleted (expect 409)
+DELETE {{base}}/books/{{singleBook}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("65. Book with a child cannot be deleted", function () {
+        client.assert(response.status === 409, "Expected 409, got " + response.status);
+    });
+%}
+
+### 66. Mina has six loans (expect 200)
+GET {{base}}/loans/mine
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("66. Mina has six loans", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.length === 6, "Check response body or headers");
+    });
+%}
+
+### 67. Omar has three loans (expect 200)
+GET {{base}}/loans/mine
+Authorization: Bearer {{omarToken}}
+
+> {%
+    client.test("67. Omar has three loans", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.length === 3, "Check response body or headers");
+    });
+%}
+
+### 68. Omar cannot read Mina loan (expect 403)
+GET {{base}}/loans/{{singleLoan}}
+Authorization: Bearer {{omarToken}}
+
+> {%
+    client.test("68. Omar cannot read Mina loan", function () {
+        client.assert(response.status === 403, "Expected 403, got " + response.status);
+    });
+%}
+
+### 69. Admin can read Mina loan (expect 200)
+GET {{base}}/loans/{{singleLoan}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("69. Admin can read Mina loan", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+    });
+%}
+
+### 70. Omar cannot delete Mina loan (expect 403)
+DELETE {{base}}/loans/{{singleLoan}}
+Authorization: Bearer {{omarToken}}
+
+> {%
+    client.test("70. Omar cannot delete Mina loan", function () {
+        client.assert(response.status === 403, "Expected 403, got " + response.status);
+    });
+%}
+
+### 71. Missing loan checked before ownership (expect 404)
+GET {{base}}/loans/99
+Authorization: Bearer {{omarToken}}
+
+> {%
+    client.test("71. Missing loan checked before ownership", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 72. Mina returns the only copy (expect 200)
+PUT {{base}}/loans/{{singleLoan}}
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("72. Mina returns the only copy", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.returned === true, "Check response body or headers");
+    });
+%}
+
+### 73. Repeat return leaves status unchanged (expect 200)
+PUT {{base}}/loans/{{singleLoan}}
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("73. Repeat return leaves status unchanged", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.body.returned === true, "Check response body or headers");
+    });
+%}
+
+### 74. Rule C - Omar cannot return Mina loan (expect 403)
+PUT {{base}}/loans/1
+Authorization: Bearer {{omarToken}}
+
+> {%
+    client.test("74. Rule C - Omar cannot return Mina loan", function () {
+        client.assert(response.status === 403, "Expected 403, got " + response.status);
+        client.assert(response.body.message === "loan 1 belongs to another user", "Unexpected error message");
+    });
+%}
+
+### 75. Rule C - admin cannot return Mina loan (expect 403)
+PUT {{base}}/loans/1
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("75. Rule C - admin cannot return Mina loan", function () {
+        client.assert(response.status === 403, "Expected 403, got " + response.status);
+        client.assert(response.body.message === "loan 1 belongs to another user", "Unexpected error message");
+    });
+%}
+
+### 76. Omar borrows the returned copy (expect 201)
+POST {{base}}/books/{{singleBook}}/loans
+Authorization: Bearer {{omarToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{day7}}" }
+
+> {%
+    client.test("76. Omar borrows the returned copy", function () {
+        client.assert(response.status === 201, "Expected 201, got " + response.status);
+        client.assert(response.headers.valueOf("Location") === "/api/loans/" + response.body.id, "Incorrect Location");
+        client.global.set("omarLoan", String(response.body.id));
+    });
+%}
+
+### 77. Rule A - copy is unavailable again (expect 409)
+POST {{base}}/books/{{singleBook}}/loans
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{ "returnBy": "{{day7}}" }
+
+> {%
+    client.test("77. Rule A - copy is unavailable again", function () {
+        client.assert(response.status === 409, "Expected 409, got " + response.status);
+        client.assert(response.body.message === "No copies available", "Unexpected error message");
+    });
+%}
+
+### 78. Return a missing loan (expect 404)
+PUT {{base}}/loans/99
+Authorization: Bearer {{minaToken}}
+
+> {%
+    client.test("78. Return a missing loan", function () {
+        client.assert(response.status === 404, "Expected 404, got " + response.status);
+    });
+%}
+
+### 79. Admin deletes Mina loan (expect 204)
+DELETE {{base}}/loans/{{singleLoan}}
+Authorization: Bearer {{adminToken}}
+
+> {%
+    client.test("79. Admin deletes Mina loan", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### 80. Owner deletes remaining loan (expect 204)
+DELETE {{base}}/loans/{{omarLoan}}
+Authorization: Bearer {{omarToken}}
+
+> {%
+    client.test("80. Owner deletes remaining loan", function () {
+        client.assert(response.status === 204, "Expected 204, got " + response.status);
+    });
+%}
+
+### 81. Allow Live Server preflight (expect 200)
+OPTIONS {{base}}/books
+Origin: http://localhost:5500
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: authorization, content-type
+
+> {%
+    client.test("81. Allow Live Server preflight", function () {
+        client.assert(response.status === 200, "Expected 200, got " + response.status);
+        client.assert(response.headers.valueOf("Access-Control-Allow-Origin") === "http://localhost:5500", "Check response body or headers");
+    });
+%}
+
+### 82. Refuse unlisted origin (expect 403)
+OPTIONS {{base}}/books
+Origin: https://example.invalid
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: authorization, content-type
+
+> {%
+    client.test("82. Refuse unlisted origin", function () {
+        client.assert(response.status === 403, "Expected 403, got " + response.status);
+        client.assert(String(response.body).trim() === "Invalid CORS request", "Check response body or headers");
+    });
+%}

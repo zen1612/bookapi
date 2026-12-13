@@ -1,4 +1,4 @@
 package com.dsu.bookapi;
 
-public class TokenResponse {
+public record TokenResponse(String accessToken, String tokenType, long expiresIn) {
 }

@@ -80,7 +80,6 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> other(Exception e, HttpServletRequest request) {
-        // Spring's own exceptions (unknown URL, wrong method, missing parameter) already know their status.
         if (e instanceof ErrorResponse spring) {
             HttpStatus status = HttpStatus.valueOf(spring.getStatusCode().value());
             return respond(status, spring.getBody().getDetail(), request, List.of());

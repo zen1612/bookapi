@@ -31,7 +31,6 @@ public class AuthService {
         this.ttlMinutes = ttlMinutes;
     }
 
-    // Hour 2: store a hash, never the password. 409 when the name is taken.
     @Transactional
     public AppUser signup(String username, String password) {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
@@ -43,7 +42,6 @@ public class AuthService {
         return userRepository.save(new AppUser(username, passwordEncoder.encode(password), "USER"));
     }
 
-    // Hour 3: check the password once, then hand out a signed token.
     public TokenResponse login(String username, String password) {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new BadCredentialsException("wrong username or password");

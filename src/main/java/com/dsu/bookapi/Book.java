@@ -12,7 +12,7 @@ public class Book {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String name;
+    private String title;
 
     private int totalCopies;
 
@@ -20,9 +20,9 @@ public class Book {
 
     protected Book() { }
 
-    public Book(Long id, String name, int totalCopies, int publishedYear) {
+    public Book(Long id, String title, int totalCopies, int publishedYear) {
         this.id = id;
-        this.name = name;
+        this.title = title;
         this.totalCopies = totalCopies;
         this.publishedYear = publishedYear;
     }
@@ -31,16 +31,19 @@ public class Book {
         return id;
     }
 
-    public String getName() {
-        return name;
+    public String getTitle() {
+        return title;
     }
 
-    public int getCapacity() {
+    public int getTotalCopies() {
         return totalCopies;
     }
 
-    public void update(String name, int totalCopies) {
-        this.name = name;
+    public int getPublishedYear() { return publishedYear; }
+
+    public void update(String title, int totalCopies, int publishedYear) {
+        this.title = title;
         this.totalCopies = totalCopies;
+        this.publishedYear = publishedYear;
     }
 }

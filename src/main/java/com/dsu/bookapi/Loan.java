@@ -40,12 +40,17 @@ public class Loan {
         this.returned = false;
     }
 
-    public boolean isOwnedBy(String username) { return owner.getUsername().equals(username);
+    public boolean isOwnedBy(String username) {
+        return owner.getUsername().equals(username);
     }
 
-    public void updateReturnBy(LocalDate returnBy) { this.returnBy = returnBy; }
+    public void updateReturnBy(LocalDate returnBy) {
+        this.returnBy = returnBy;
+    }
 
-    public void markReturned() { this.returned = true; }
+    public void markReturned() {
+        this.returned = true;
+    }
 
     public Long getId() { return id; }
 

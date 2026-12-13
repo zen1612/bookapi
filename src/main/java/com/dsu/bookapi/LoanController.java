@@ -60,11 +60,10 @@ public class LoanController {
     }
 
     @PutMapping("/loans/{id}")
-    public LoanResponse update(@PathVariable Long id,
-                               @Valid @RequestBody LoanUpdateRequest request,
-                               Authentication authentication) {
-        return LoanResponse.from(loanService.update(id, authentication.getName(),
-                request.returned()));
+    public LoanResponse returnBook(@PathVariable Long id,
+                                   Authentication authentication) {
+        return LoanResponse.from(
+                loanService.returnBook(id, authentication.getName()));
     }
 
     @DeleteMapping("/loans/{id}")

@@ -56,14 +56,6 @@ public class LoanService {
     }
 
     @Transactional
-    public Loan updateReturnBy(Long id, String username, LocalDate returnBy) {
-        Loan l = find(id);
-        requireOwner(l, username);
-        l.updateReturnBy(returnBy);
-        return l;
-    }
-
-    @Transactional
     public Loan returnBook(Long id, String username) {
         Loan l = find(id);
         requireOwner(l, username);

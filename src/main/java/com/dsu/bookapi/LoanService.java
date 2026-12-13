@@ -80,12 +80,10 @@ public class LoanService {
 
         LocalDate dueDate = returnBy == null ? loan.getReturnBy() : returnBy;
 
-        // A late book can still be returned without changing its due date.
         if (returnBy != null || !returned) {
             checkReturnBy(dueDate);
         }
 
-        // Only reopening a returned loan consumes an additional copy.
         if (loan.isReturned() && !returned) {
             checkAvailability(loan.getBook());
         }

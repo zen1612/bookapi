@@ -1,0 +1,5 @@
+USE bookdb;
+
+DROP TABLE IF EXISTS loan;
+DROP TABLE IF EXISTS book;
+DROP TABLE IF EXISTS app_user;

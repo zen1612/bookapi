@@ -9,11 +9,34 @@ tools used:
 git clone https://github.com/zen1612/bookapi.git
 cd bookapi
 
+cd $HOME\Desktop\bookapi
+& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p
+
+CREATE DATABASE IF NOT EXISTS bookdb;
+
+CREATE USER IF NOT EXISTS 'bookapp'@'localhost' IDENTIFIED BY 'book1234';
+
+GRANT ALL PRIVILEGES ON bookdb.* TO 'bookapp'@'localhost';
+FLUSH PRIVILEGES;
+
+USE bookdb;
+
+SOURCE src/main/resources/reset.sql;
+SOURCE src/main/resources/schema.sql;
+SOURCE src/main/resources/data.sql;
+
+SELECT id, title, total_copies FROM book;
+SELECT id, username, role FROM app_user;
+SELECT id, book_id, owner_id, returned FROM loan;
+
+EXIT;
+
+
 # run in mysql command line
 CREATE DATABASE IF NOT EXISTS bookdb;
 
 CREATE USER IF NOT EXISTS 'bookapp'@'localhost'
-IDENTIFIED BY 'booAk1234';
+IDENTIFIED BY 'book1234';
 
 GRANT ALL PRIVILEGES ON bookdb.* TO 'bookapp'@'localhost';
 
